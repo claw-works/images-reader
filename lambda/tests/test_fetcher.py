@@ -221,7 +221,13 @@ def test_rejected_bodies_are_freed_at_once(origin):
     try:
         with pytest.raises(ImageError):
             fetcher.fetch(f"http://127.0.0.1:{origin}/undeclared-large", settings(origin))
-        assert not [o for o in gc.get_objects() if isinstance(o, fetcher._PinnedConnection)]
+        # The cancelled timer thread refers to the connection until it has exited, a few milliseconds
+        # later. A reference cycle would stay for good, because the collector is off.
+        give_up = time.monotonic() + 5
+        while leaked := [o for o in gc.get_objects() if isinstance(o, fetcher._PinnedConnection)]:
+            assert time.monotonic() < give_up, leaked
+            del leaked
+            time.sleep(0.01)
     finally:
         gc.enable()
 
