@@ -1,0 +1,14 @@
+server:
+  address: 127.0.0.1 # this sample has no authentication, so it is only reachable from this machine
+
+images-reader:
+  function-name: ${IMAGES_READER_FUNCTION:images-reader}
+  # allowed-domains: ["cdn.example.com", "*.example.org"]
+  # on-failure: replace-with-text   # carry on without the image, suits multi-turn chats
+
+langchain4j:
+  open-ai:
+    chat-model:
+      base-url: ${OPENAI_BASE_URL}
+      api-key: ${OPENAI_API_KEY}
+      model-name: ${OPENAI_MODEL}

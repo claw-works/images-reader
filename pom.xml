@@ -8,6 +8,12 @@
   <name>images-reader</name>
   <description>Inlines http(s) images in OpenAI requests as base64 data URIs, fetched by an isolated Lambda function.</description>
   <url>https://github.com/claw-works/images-reader</url>
+  <licenses>
+    <license>
+      <name>MIT License</name>
+      <url>https://opensource.org/license/mit</url>
+    </license>
+  </licenses>
   <developers>
     <developer>
       <id>cloudbeer</id>

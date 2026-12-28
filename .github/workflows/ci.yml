@@ -25,7 +25,13 @@ jobs:
           distribution: corretto
           java-version: ${{ matrix.java }}
       # The end-to-end tests need AWS credentials and skip themselves here.
-      - run: mvn -B -ntp verify
+      - run: mvn -B -ntp install
+      - name: Compile the samples against this build
+        run: |
+          version=$(mvn -q help:evaluate -Dexpression=project.version -DforceStdout)
+          for pom in samples/*/pom.xml; do
+            mvn -B -ntp -f "$pom" compile -Dimages-reader.version="$version"
+          done
 
   lambda:
     runs-on: ubuntu-latest

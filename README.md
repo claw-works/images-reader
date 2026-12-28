@@ -14,7 +14,7 @@ Bedrock 的 OpenAI 兼容接口需要内联图片，不能直接使用 http(s) �
 | `images-reader-langchain4j` | langchain4j 适配，已验证 1.0.0 和 1.25.0 |
 | `images-reader-spring-boot-starter` | 自动配置，已验证 Spring Boot 3.5 和 4.2 |
 | `lambda` | 下载和图片处理，Python 3.13 |
-| `integration-tests` | 端到端测试 |
+| `samples` | 可以直接运行的示例 |
 
 ## 1. 部署 Lambda
 
@@ -33,6 +33,8 @@ aws cloudformation deploy --template-file packaged.yaml --stack-name images-read
 默认预留 50 并发（`ReservedConcurrency`）。新账号的并发配额可能不够，部署报错时调低它或先提升配额。
 
 ## 2. 接入
+
+完整可运行的例子在 [`samples`](samples)。
 
 构件发布在 GitHub Packages。它的 Maven 仓库即使对公开包也要求登录，所以先在 `~/.m2/settings.xml` 里配一个有 `read:packages` 权限的 token：
 
@@ -56,7 +58,7 @@ aws cloudformation deploy --template-file packaged.yaml --stack-name images-read
 </dependency>
 ```
 
-不想配 token 的话，克隆本仓库后执行 `mvn install`，版本号用 `0.1.0-SNAPSHOT`。
+不想配 token 的话，克隆本仓库后执行 `mvn install`，版本号以根目录 `pom.xml` 为准。
 
 **Spring Boot + langchain4j**：加依赖 `images-reader-spring-boot-starter` 和配置，不用改代码。
 
@@ -117,7 +119,7 @@ Spring 用下面的键；非 Spring 应用可以用同名键加 `ImagesReaderCon
 
 | 变量 | 默认值 | |
 |---|---|---|
-| `ALLOWED_DOMAINS` | 空 | 全局白名单，SDK 只能在此基础上收窄 |
+| `ALLOWED_DOMAINS` | 空 | 全局允许的域名，SDK 只能在此基础上收窄 |
 | `MAX_REDIRECTS` | 0 | 最多 3，每一跳都重新校验，且不允许 https 跳到 http |
 | `MAX_DIMENSION` | 2048 | 输出长边。图片越大，消耗的 token 越多 |
 | `ALLOWED_FORMATS` | JPEG,PNG,GIF,WEBP,BMP,TIFF,ICO,AVIF,HEIF,JPEG2000 | |
@@ -164,25 +166,8 @@ Spring 用下面的键；非 Spring 应用可以用同名键加 `ImagesReaderCon
 - 动图只取第一帧。手机照片按 EXIF 方向转正。
 - 不支持 SVG。
 
-## 8. 测试
+## 8. 许可证
 
-```sh
-# Java 单元测试
-mvn verify
+本项目使用 [MIT](LICENSE) 许可证。Lambda 部署包会带上第三方库，其中 HEIC 解码用的 libheif 和 libde265 是 LGPL 许可证。
 
-# Lambda 单元测试
-cd lambda && python3.13 -m venv .venv && .venv/bin/pip install --require-hashes -r requirements.txt && .venv/bin/pip install pytest
-.venv/bin/python -m pytest
-
-# 端到端：真实图片 + bedrock-mantle 的 openai.gpt-5.6-luna，需要 AWS 凭证，会产生少量费用
-IMAGES_READER_LIVE=true mvn verify
-```
-
-端到端测试默认在本机 127.0.0.1 上运行同一份 Lambda 代码。设置 `IMAGES_READER_FUNCTION=<函数名>` 则调用已部署的函数。
-
-更新 Lambda 依赖：改 `requirements.in`，然后
-`uv pip compile --generate-hashes --python-version 3.13 --python-platform x86_64-manylinux_2_28 requirements.in -o requirements.txt`。
-
-## 9. 发布
-
-推送形如 `v0.1.0` 的 tag，GitHub Actions 会先跑全部单元测试，通过后把 `0.1.0` 发布到 GitHub Packages。端到端测试需要 AWS 凭证，CI 里会自动跳过，打 tag 前请在本地跑一遍。
+参与开发请看 [CONTRIBUTING.md](CONTRIBUTING.md)。
