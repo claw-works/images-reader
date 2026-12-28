@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.cloudbeer.imagesreader.ImagesReaderConfig.OnFailure;
-import java.lang.management.ManagementFactory;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -241,14 +240,11 @@ class ImagesReaderTest {
 
     @Test
     void repeatedLargeImageIsRejectedBeforeItIsExpanded() {
-        String large = "data:image/png;base64," + "A".repeat(4_000_000);
-        ImagesReader reader = reader(b -> b, url -> large);
+        // Expanded, this is longer than a Java string can be, so building it first could only crash.
+        String large = "data:image/png;base64," + "A".repeat(110_000_000);
         String body = chat(Collections.nCopies(20, "http://a/1").toArray(String[]::new));
-        reader.inlineImages(chat("http://a/1"));
-        var threads = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
-        long before = threads.getTotalThreadAllocatedBytes();
-        assertEquals(ErrorCode.PAYLOAD_TOO_LARGE, failure(reader, body).code());
-        assertTrue(threads.getTotalThreadAllocatedBytes() - before < 10_000_000);
+        assertEquals(ErrorCode.PAYLOAD_TOO_LARGE, failure(reader(b -> b, url -> large), body).code());
+        assertEquals(1, fetched.size());
     }
 
     @ParameterizedTest
