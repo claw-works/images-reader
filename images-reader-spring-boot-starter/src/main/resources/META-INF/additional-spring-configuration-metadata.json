@@ -1,0 +1,10 @@
+{
+  "properties": [
+    {
+      "name": "images-reader.langchain4j.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Whether langchain4j HttpClientBuilder beans are wrapped automatically.",
+      "defaultValue": true
+    }
+  ]
+}

@@ -1,0 +1,98 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Fetches an image from a public URL and returns it as a normalised base64 data URI.
+
+Parameters:
+  FunctionName:
+    Type: String
+    Default: images-reader
+  AllowedDomains:
+    Type: String
+    Default: ""
+    Description: >-
+      Comma-separated allowlist, e.g. "cdn.example.com,*.example.org". Empty allows every public
+      domain. The SDK can narrow this list per application but never widen it.
+  MaxRedirects:
+    Type: Number
+    Default: 0
+    MinValue: 0
+    MaxValue: 3
+    Description: Every hop goes through the same checks as the first URL.
+  MaxDimension:
+    Type: Number
+    Default: 2048
+    Description: Longest edge of the returned image. Larger images cost more model tokens.
+  ReservedConcurrency:
+    Type: Number
+    Default: 50
+    MinValue: 1
+    Description: Upper bound on parallel downloads, and so on cost and outbound traffic.
+  LogRetentionDays:
+    Type: Number
+    Default: 30
+
+Resources:
+  # Deliberately no VpcConfig (nothing internal is reachable) and no function URL (IAM Invoke only).
+  Function:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Ref FunctionName
+      CodeUri: build/
+      Handler: handler.handler
+      Runtime: python3.13
+      Architectures: [x86_64]
+      MemorySize: 2048 # above DECODE_MEMORY_MB
+      Timeout: 25 # above FETCH_TIMEOUT_SECONDS + DECODE_TIMEOUT_SECONDS
+      ReservedConcurrentExecutions: !Ref ReservedConcurrency
+      Role: !GetAtt Role.Arn
+      LoggingConfig:
+        LogGroup: !Ref LogGroup
+      Environment:
+        Variables:
+          ALLOWED_DOMAINS: !Ref AllowedDomains
+          MAX_REDIRECTS: !Ref MaxRedirects
+          MAX_DIMENSION: !Ref MaxDimension
+
+  LogGroup:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${FunctionName}
+      RetentionInDays: !Ref LogRetentionDays
+
+  # Writing its own log is the only permission: a compromised decoder gains nothing else.
+  Role:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: lambda.amazonaws.com }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: write-own-log
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt LogGroup.Arn
+
+  InvokePolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      Description: Attach to the role of the application that uses the images-reader SDK.
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action: lambda:InvokeFunction
+            Resource: !GetAtt Function.Arn
+
+Outputs:
+  FunctionArn:
+    Value: !GetAtt Function.Arn
+  InvokePolicyArn:
+    Value: !Ref InvokePolicy
