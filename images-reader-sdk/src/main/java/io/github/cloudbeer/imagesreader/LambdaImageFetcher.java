@@ -9,6 +9,7 @@ import java.util.Map;
 import software.amazon.awssdk.core.SdkBytes;
 import software.amazon.awssdk.core.exception.ApiCallTimeoutException;
 import software.amazon.awssdk.core.exception.SdkException;
+import software.amazon.awssdk.http.apache5.Apache5HttpClient;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.lambda.LambdaClient;
 import software.amazon.awssdk.services.lambda.LambdaClientBuilder;
@@ -37,6 +38,10 @@ public final class LambdaImageFetcher implements ImageFetcher {
 
     private static LambdaClient defaultClient(ImagesReaderConfig config) {
         LambdaClientBuilder builder = LambdaClient.builder()
+                // The defaults, 50 connections and 30 seconds, would silently cap these settings.
+                .httpClientBuilder(Apache5HttpClient.builder()
+                        .maxConnections(config.maxConcurrency())
+                        .socketTimeout(config.timeout()))
                 .overrideConfiguration(o -> o.apiCallTimeout(config.timeout()));
         if (config.region() != null) {
             builder.region(Region.of(config.region()));

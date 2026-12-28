@@ -7,7 +7,12 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -19,6 +24,7 @@ import software.amazon.awssdk.services.lambda.LambdaClient;
 class LambdaImageFetcherTest {
 
     final AtomicInteger invocations = new AtomicInteger();
+    final ExecutorService threads = Executors.newCachedThreadPool();
     HttpServer server;
     ImagesReader reader;
     volatile int status = 200;
@@ -40,6 +46,7 @@ class LambdaImageFetcherTest {
             exchange.getResponseBody().write(bytes);
             exchange.close();
         });
+        server.setExecutor(threads);
         server.start();
         ImagesReaderConfig config = ImagesReaderConfig.builder().functionName("fn").allowedDomains("*.a.com").build();
         reader = ImagesReader.create(config, new LambdaImageFetcher(config, LambdaClient.builder()
@@ -53,6 +60,7 @@ class LambdaImageFetcherTest {
     void stop() {
         reader.close();
         server.stop(0);
+        threads.shutdownNow();
     }
 
     ErrorCode failure() {
@@ -86,6 +94,33 @@ class LambdaImageFetcherTest {
         assertEquals(ErrorCode.FUNCTION_FAILED, failure());
         assertEquals(1, invocations.get());
         assertFalse(ErrorCode.FUNCTION_FAILED.isRetryable());
+    }
+
+    @Test
+    void maxConcurrencyIsNotCappedByTheConnectionPool() {
+        int parallel = 60;
+        CountDownLatch allArrived = new CountDownLatch(parallel);
+        server.createContext("/2015-03-31/functions/parallel/invocations", exchange -> {
+            exchange.getRequestBody().readAllBytes();
+            allArrived.countDown();
+            ImagesReaderTest.await(allArrived);
+            byte[] bytes = "{\"ok\":true,\"dataUri\":\"data:image/png;base64,AA\"}".getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, bytes.length);
+            exchange.getResponseBody().write(bytes);
+            exchange.close();
+        });
+        System.setProperty("aws.accessKeyId", "test");
+        System.setProperty("aws.secretAccessKey", "test");
+        try (ImagesReader parallelReader = ImagesReader.create(ImagesReaderConfig.builder()
+                .functionName("parallel").region("us-east-1").timeout(Duration.ofSeconds(5))
+                .endpointOverride(URI.create("http://127.0.0.1:" + server.getAddress().getPort()))
+                .maxConcurrency(parallel).maxImagesPerRequest(parallel).build())) {
+            String[] urls = IntStream.range(0, parallel).mapToObj(i -> "http://a/" + i).toArray(String[]::new);
+            assertTrue(parallelReader.inlineImages(ImagesReaderTest.chat(urls)).contains("data:image/png"));
+        } finally {
+            System.clearProperty("aws.accessKeyId");
+            System.clearProperty("aws.secretAccessKey");
+        }
     }
 
     @Test

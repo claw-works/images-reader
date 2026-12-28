@@ -102,7 +102,7 @@ Spring 用下面的键；非 Spring 应用可以用同名键加 `ImagesReaderCon
 | `on-failure` | `fail` | `replace-with-text`：失败的图换成 `[image unavailable: CODE]`，请求继续 |
 | `timeout-seconds` | 30 | 一个请求里所有图片的总时限 |
 | `max-images-per-request` | 20 | |
-| `max-concurrency` | 32 | 本应用实例并行调用 Lambda 的上限 |
+| `max-concurrency` | 32 | 本应用实例并行调用 Lambda 的上限。实例数 × 此值不要超过 `ReservedConcurrency`，否则高峰时会被限流，报 `LAMBDA_ERROR` |
 | `max-payload-bytes` | 30000000 | 换成 base64 之后的请求体上限，应低于模型接口和网关的限制 |
 | `max-url-length` | 4096 | |
 | `cache-max-bytes` / `cache-ttl-seconds` | 64000000 / 600 | 多轮对话会重发历史图片，缓存避免重复下载 |
